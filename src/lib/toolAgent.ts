@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { z } from "zod";
 import { formatHistory, type Turn } from "./chatHistory";
-import { formatDayLong, localHHMM, nightDaysHint, perceivedTodayKey } from "./time";
+import { localHHMM, relativeDaysHint } from "./time";
 import { reportError } from "./report";
 import { runTool, TOOLS } from "./tools/registry";
 import { OWNER_GENDER_NOTE, OWNER_LABEL } from "./owner";
@@ -55,10 +55,11 @@ export async function runToolAgent(text: string, history: Turn[] = [], onTool?: 
 - Ore di lavoro: «aggiungi N ore» somma a quelle del giorno, «in totale N» / «rimetti N» porta il totale del giorno a N (leggi prima work_hours e correggi le voci con work_log_update invece di aggiungerne). Extra in euro: positivo = compenso o rimborso (trasferta, spese anticipate), NEGATIVO = trattenuta (es. telefono che l'azienda gli scala). Nella conferma ripeti giorno, totale del giorno e importo col segno.
 - Per ore e compensi di un mese o di un intervallo usa work_hours con from/to su tutto il periodo e somma dai suoi byDay/entries, senza stimare.
 - Le mail si preparano solo come bozza; commenti/issue su Linear e GitHub solo col testo che ha chiesto.
+- Se ${OWNER_LABEL} protesta, corregge o chiede se hai fatto una cosa («hai corretto?», «era venerdì, non giovedì»): leggi i dati con gli strumenti, rispondi con ciò che c'è davvero e, se una registrazione è sbagliata, correggila (anche spostando le ore da un giorno all'altro e rimettendo il totale di prima nel giorno sbagliato, se la conversazione lo riporta).
 - Se nessuno strumento c'entra con la richiesta, non chiamarne: rispondi con una sola frase che lo dice.
 - Risposte brevi, in italiano, in HTML Telegram semplice (<b>, <i>), niente markdown.
 
-Adesso è ${formatDayLong(perceivedTodayKey())}, ore ${localHHMM(new Date())} (Europe/Rome).${nightDaysHint()}${history.length ? `\n\nConversazione recente:\n${formatHistory(history)}` : ""}`,
+Sono le ${localHHMM(new Date())} (Europe/Rome). ${relativeDaysHint()}${history.length ? `\n\nConversazione recente:\n${formatHistory(history)}` : ""}`,
     },
     { role: "user", content: text },
   ];

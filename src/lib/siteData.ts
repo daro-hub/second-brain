@@ -125,7 +125,7 @@ const PROVIDERS: Record<SiteTopic, (date: string | null) => Promise<string>> = {
     const [a, b, c] = [win(7), win(28), win(90)];
     const [rate, payments, all] = await Promise.all([getHourlyRate(), getPayments().catch(() => []), getWork("2000-01-01", today)]);
     const due = outstanding(all, payments, rate);
-    const line = (l: string, s: ReturnType<typeof workStats>) => `- ${l}: ${fmtHours(s.totalMinutes)} in ${s.daysWorked} giorni lavorati${s.avgMinutesPerWorkedDay ? ` (media ${fmtHours(s.avgMinutesPerWorkedDay)} nei giorni lavorati)` : ""}${rate || s.extraEur ? `, circa ${Math.round((rate ? (s.totalMinutes / 60) * rate : 0) + s.extraEur)} €${s.extraEur ? ` (di cui ${Math.round(s.extraEur)} € di extra)` : ""}` : ""}`;
+    const line = (l: string, s: ReturnType<typeof workStats>) => `- ${l}: ${fmtHours(s.totalMinutes)} in ${s.daysWorked} giorni lavorati${s.avgMinutesPerWorkedDay ? ` (media ${fmtHours(s.avgMinutesPerWorkedDay)} nei giorni lavorati)` : ""}${rate || s.extraEur ? `, circa ${Math.round((rate ? (s.totalMinutes / 60) * rate : 0) + s.extraEur)} €${s.extraEur ? ` (di cui ${Math.round(s.extraEur)} € di extra registrati in questo periodo: NON sono gli extra da incassare, quelli sono nella riga Pagamenti)` : ""}` : ""}`;
     const recent = entries.slice(0, 8).map((e) => `- ${e.day}: ${e.minutes ? fmtHours(e.minutes) : "—"} ${e.task}${e.taskType ? ` [${e.taskType}]` : ""}${e.extraEur ? ` ${fmtExtra(e.extraEur)}` : ""}`);
     const eur = (n: number | null) => (n === null ? "" : `${Math.round(n)} €`);
     const sum = (m: number, h: number | null, x: number, t: number | null) => {

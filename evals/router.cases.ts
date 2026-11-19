@@ -96,6 +96,10 @@ export const ROUTER_CASES: RouterCase[] = [
   { id: "log-lavoro-rimetti", text: "rimetti 5 ore per il 10/11", expect: { type: "life_log", kind: "work", mode: "set", minutes: 300 } },
   { id: "log-lavoro-togli", text: "togli un'ora a oggi", expect: { type: "life_log", kind: "work", mode: "remove", minutes: 60 } },
   { id: "log-lavoro-protesta", text: "Ma come totale 5 ore? Erano 5 prima e ti ho chiesto di aggiungerne una", history: [{ role: "user", content: "Aggiungi un ora lavorata a ieri" }, { role: "assistant", content: "⏱ Segnate 1 h — lavoro (2026-11-09). Totale del giorno: 5 h." }], expect: { type: "unsupported" } },
+  // 15/11/2026 (domenica): la protesta sul giorno sbagliato e «hai corretto?» erano finite nella chat senza dati
+  { id: "log-lavoro-altroieri", text: "L'altro ieri ho fatto 2 ore di lavoro", expect: { type: "life_log", kind: "work" } },
+  { id: "protesta-giorno-sbagliato", text: "Ma scusa, oggi é domenica quindi ieri era sabato e quindi l'altro ieri era venerdi", history: [{ role: "user", content: "L'altro ieri ho fatto 2 ore di lavoro" }, { role: "assistant", content: "⏱ Corretto: giovedì 12 novembre ora ha in totale 2 h (prima 6 h)." }], expect: { type: "unsupported" } },
+  { id: "verifica-correzione", text: "Hai corretto?", history: [{ role: "user", content: "Ma scusa, oggi é domenica quindi l'altro ieri era venerdi" }, { role: "assistant", content: "📅 Hai ragione: le correggo sul 13." }], expect: { type: "unsupported" } },
   { id: "extra-trasferta", text: "segnami 200 euro di trasferta per ieri", expect: { type: "unsupported" } },
   { id: "sito-ore-lavoro", text: "quante ore ho lavorato questa settimana?", expect: { type: "site_query" } },
   { id: "sito-ore-intervallo", text: "quante ore ho lavorato dal 20 al 26 ottobre?", expect: { type: "unsupported" } },

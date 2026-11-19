@@ -8,11 +8,21 @@ type Row = Record<string, unknown>;
 vi.mock("../src/lib/supabase", async () => ({ supabase: (await import("./helpers/memdb")).fakeSupabase }));
 
 const INTENTS: Record<string, Row> = {};
+const AGENT: Record<string, { args: Row; text: string }> = {};
 vi.mock("openai", () => ({
   default: class {
     chat = {
       completions: {
-        create: async (req: { response_format?: unknown; messages: { role: string; content: string }[] }) => {
+        create: async (req: { response_format?: unknown; tools?: unknown; messages: { role: string; content: string }[] }) => {
+          // agente a strumenti: per le frasi in AGENT legge le ore con work_hours e risponde con ciò che trova
+          if (req.tools) {
+            const user = req.messages.filter((m) => m.role === "user").at(-1)!.content;
+            const reply = AGENT[user];
+            if (!reply) return { choices: [{ message: { role: "assistant", content: "Nessuno strumento c'entra." } }] };
+            const tool = req.messages.find((m) => m.role === "tool");
+            if (!tool) return { choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "work_hours", arguments: JSON.stringify(reply.args) } }] } }] };
+            return { choices: [{ message: { role: "assistant", content: `${reply.text} ${tool.content}` } }] };
+          }
           if (req.response_format) {
             const user = req.messages.filter((m) => m.role === "user").at(-1)!.content;
             return { choices: [{ message: { content: JSON.stringify(INTENTS[user] ?? { intent: "none", save: false }) } }] };
@@ -27,7 +37,7 @@ vi.mock("openai", () => ({
 import { handleMessageTraced } from "../src/lib/respond";
 import { db, resetDb } from "./helpers/memdb";
 import { fmtExtra, outstanding, planDayTotal, type WorkEntry } from "../src/lib/work";
-import { fixNightYesterday, nightDaysHint } from "../src/lib/time";
+import { fixNightYesterday, nightDaysHint, relativeDaysHint, spokenPastDay } from "../src/lib/time";
 import { runTool } from "../src/lib/tools/registry";
 import { markAnswered, tryApplyHoursReply } from "../src/lib/workDigest";
 import { gatherSiteData } from "../src/lib/siteData";
@@ -208,5 +218,53 @@ describe("extra: segno, modifica, totali", () => {
     await markAnswered({ id: "x", day: "2026-11-11" }, Date.now() - 3600_000 * 40);
     expect(await tryApplyHoursReply("anzi 3")).toBeNull(); // scaduta: non tocca voci vecchie
     expect(db.work_log ?? []).toHaveLength(0);
+  });
+});
+
+describe("replay del 15/11/2026 (domenica): «l'altro ieri ho fatto 2 ore»", () => {
+  const sunday = new Date("2026-11-15T14:38:39Z");
+  it("il giorno detto a parole lo risolve il codice", () => {
+    expect(spokenPastDay("L'altro ieri ho fatto 2 ore di lavoro", sunday)).toBe("2026-11-13");
+    expect(spokenPastDay("altroieri 2 ore", sunday)).toBe("2026-11-13");
+    expect(spokenPastDay("ieri 3 ore", sunday)).toBe("2026-11-14");
+    expect(spokenPastDay("segna 4 ore per oggi", sunday)).toBe("2026-11-15");
+    expect(spokenPastDay("venerdì ho lavorato 2 ore", sunday)).toBe("2026-11-13");
+    expect(spokenPastDay("domenica 1 ora", sunday)).toBe("2026-11-15");
+    expect(spokenPastDay("domenica scorsa 1 ora", sunday)).toBe("2026-11-08");
+    // di notte (00:39 dell'11) «ieri» è il giorno appena finito e «l'altro ieri» quello prima
+    const night = new Date("2026-11-10T23:39:00Z");
+    expect(spokenPastDay("aggiungi un'ora a ieri", night)).toBe("2026-11-10");
+    expect(spokenPastDay("l'altro ieri 3 ore", night)).toBe("2026-11-09");
+  });
+  it("nessun giorno, più giorni o una data esplicita: decide il modello", () => {
+    expect(spokenPastDay("anzi 6", sunday)).toBeNull();
+    expect(spokenPastDay("1 ora oggi e 1 ieri", sunday)).toBeNull();
+    expect(spokenPastDay("ieri, cioè il 13/11, 2 ore", sunday)).toBeNull();
+    expect(spokenPastDay("2 ore il 13 novembre", sunday)).toBeNull();
+    expect(spokenPastDay("venerdì prossimo", sunday)).toBeNull();
+  });
+  it("i prompt ricevono le date già calcolate col giorno della settimana", () => {
+    const h = relativeDaysHint(sunday);
+    expect(h).toContain("domenica 15 novembre (2026-11-15)");
+    expect(h).toContain("«l'altro ieri» = venerdì 13 novembre (2026-11-13)");
+  });
+
+  it("le 2 ore vanno sul 13 anche se il modello dice 12, e il 12 resta com'era", async () => {
+    db.work_log = [
+      { id: "m12", day: "2026-11-12", minutes: 360, task: "lavoro", source: "manual", created_at: "2026-11-12T17:10:40Z" },
+      { id: "auto13", day: "2026-11-13", minutes: 0, task: "Formazione sulla nuova console", source: "auto", created_at: "2026-11-13T23:00:06Z" },
+    ];
+    const r = await say("L'altro ieri ho fatto 2 ore di lavoro", "2026-11-15T14:38:34Z", work("2026-11-12", { minutes: 120, mode: "set" }));
+    expect(total("2026-11-13")).toBe(120);
+    expect(total("2026-11-12")).toBe(360);
+    expect(r).toContain("13 novembre");
+  });
+
+  it("«hai corretto?» non passa più dalla chat senza dati: l'agente legge il tracker", async () => {
+    db.work_log = [{ id: "m13", day: "2026-11-13", minutes: 120, task: "lavoro", source: "manual", created_at: "2026-11-15T14:38:34Z" }];
+    AGENT["Hai corretto?"] = { args: { from: "2026-11-12", to: "2026-11-13" }, text: "Dal tracker:" };
+    const r = await say("Hai corretto?", "2026-11-15T14:39:40Z", { intent: "none", save: false });
+    expect(r).toContain("Dal tracker:");
+    expect(r).toContain("2026-11-13");
   });
 });

@@ -7,7 +7,7 @@ import { MUSCLE_GROUPS } from "./gym";
 import { isEnabled, type Module } from "./modules";
 import { activeSiteTopics } from "./siteData";
 import { OWNER } from "./owner";
-import { nightDaysHint, perceivedTodayKey } from "./time";
+import { relativeDaysHint } from "./time";
 
 /** Ore di lavoro: add = ore in più (anche la prima registrazione), set = il totale del giorno, remove = ore da togliere. */
 export type WorkMode = "add" | "set" | "remove";
@@ -107,7 +107,6 @@ export async function classifyMessage(text: string, history: Turn[] = [], topic:
 }
 
 async function classifyMessageRaw(text: string, history: Turn[] = [], topic: ActiveTopic | null = null): Promise<MessageIntent> {
-  const today = perceivedTodayKey(); // YYYY-MM-DD in ora italiana (il server gira in UTC), di notte ancora il giorno che finisce
   const res = await openai.chat.completions.create({
     model: BOT_MODEL,
     ...NO_REASONING, // senza ragionamento: stessa precisione sull'eval, latenza -22%
@@ -115,12 +114,13 @@ async function classifyMessageRaw(text: string, history: Turn[] = [], topic: Act
     messages: [
       {
         role: "system",
-        content: `Oggi è ${today}.${nightDaysHint()} Classifica un messaggio in italiano in una di queste categorie, rispondendo SOLO con JSON.
+        content: `${relativeDaysHint()} Classifica un messaggio in italiano in una di queste categorie, rispondendo SOLO con JSON.
 
 REGOLE GENERALI (valgono per ogni categoria):
 - Scegli per SIGNIFICATO, non per parole singole: capisci cosa ${OWNER} vuole ottenere, anche se è scritto male, in breve o con parole di un altro ambito.
 - Il messaggio è spesso il SEGUITO di quello prima ("tutti", "dammi i pesi", "e ieri?", "quello di lavoro", "sì"): usa l'argomento attivo e la conversazione recente per capire a cosa si riferisce, e resta su quell'argomento finché non cambia chiaramente.
 - La conversazione recente serve a capire i riferimenti, NON è una fonte di dati: non dedurne piani, orari o numeri.
+- Se PROTESTA, CORREGGE o CHIEDE CONTO di una cosa che Aira ha appena fatto o detto, in qualunque ambito («hai sbagliato giorno», «ma oggi è domenica, quindi era venerdì», «hai corretto?», «l'hai salvato?», «controlla che sia giusto»), è "unsupported": l'agente a strumenti legge i dati veri e corregge. Mai "none": la chat non vede né modifica i dati. Fa eccezione la correzione che dà solo il nuovo valore («anzi 6», «no, 8 ore», «70 non 60»), che resta nella sua categoria.
 - Mai "none" per una richiesta sui SUOI dati o azioni a suo nome: o rientra in una categoria sotto, oppure è "unsupported" (vedi 12). "none" è solo conversazione, informazioni generali, pensieri da ricordare.
 - ECCEZIONE: le domande su PERSONE e fatti personali che ${OWNER} ha raccontato ad Aira ("chi è Checco?", "che persone conosco?", "chi sono i miei amici?", "cosa sai di Nicole?", "dove vivo?") non sono "unsupported": la risposta sta nella knowledge base dei suoi appunti, quindi sono "none" con "save": false. Non vale per le DATE (compleanni, quando è successo qualcosa): quelle seguono la regola sotto.
 - Sono "unsupported" (le risolve l'agente a strumenti, che legge calendario e tracker ore su qualunque intervallo): le domande su QUANDO è successa o quando cade una cosa senza una data nel messaggio (viaggi, eventi passati, compleanni: "quando sono stato a Barcellona?", "quando è il compleanno della mamma?"); le domande su ore o compensi di lavoro di un mese o di un intervallo di date preciso diverso dagli ultimi 7 giorni ("a ottobre", "dal 20 al 26 ottobre"); le domande che incrociano due fonti (es. le ore di lavoro nei giorni in cui aveva la palestra in calendario).

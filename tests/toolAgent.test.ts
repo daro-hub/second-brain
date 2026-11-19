@@ -113,8 +113,9 @@ describe("agente a strumenti del bot", () => {
     say({ role: "assistant", content: "ok" });
     await runToolAgent("x");
     const system = create.mock.calls[0][0].messages[0].content as string;
-    expect(system.startsWith("Adesso è")).toBe(false);
-    expect(system).toContain("Adesso è ");
+    expect(system.startsWith("Sono le")).toBe(false);
+    expect(system).toContain("Oggi è ");
+    expect(system).toContain("«l'altro ieri» = ");
     expect(system).toContain("(Europe/Rome).");
   });
 });

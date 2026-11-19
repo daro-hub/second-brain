@@ -113,3 +113,49 @@ export function fixNightYesterday(text: string, date: string | null, now: Date =
   const saysYesterday = /\bieri\b/.test(t) && !/altr[oa]\s*ieri|l['’]altroieri/.test(t);
   return saysYesterday && date === addDays(p, -1) ? p : date;
 }
+
+const WEEKDAY_RE: [RegExp, number][] = [
+  [/\bdomenica\b/, 0],
+  [/\bluned[iì](?![\wà-ù])/, 1],
+  [/\bmarted[iì](?![\wà-ù])/, 2],
+  [/\bmercoled[iì](?![\wà-ù])/, 3],
+  [/\bgioved[iì](?![\wà-ù])/, 4],
+  [/\bvenerd[iì](?![\wà-ù])/, 5],
+  [/\bsabato\b/, 6],
+];
+const ALTRO_IERI_RE = /\b(?:l['’]\s*)?altr[oa]\s*ieri\b|\baltroieri\b|\bavantieri\b/g;
+const EXPLICIT_DATE_RE = /\b\d{1,2}\s*[/.-]\s*\d{1,2}\b|\b\d{1,2}\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/;
+
+/**
+ * Il giorno PASSATO (o oggi) che il messaggio indica a parole, risolto in codice: il modello sbagliava i conti
+ * (15/11/2026, domenica: «l'altro ieri» è finito su giovedì 12 invece che su venerdì 13). Di notte vale il giorno percepito.
+ * null se non nomina un giorno, ne nomina più d'uno, ha una data esplicita («13/11», «13 novembre») o parla di futuro.
+ */
+export function spokenPastDay(text: string, now: Date = new Date()): string | null {
+  let t = text.toLowerCase();
+  if (EXPLICIT_DATE_RE.test(t) || /\b(prossim[oa]|domani|dopodomani)\b/.test(t)) return null;
+  const p = perceivedTodayKey(now);
+  const yesterday = localHourDecimal(now) < 5 ? p : addDays(p, -1);
+  const days = new Set<string>();
+  const withoutAltro = t.replace(ALTRO_IERI_RE, " ");
+  if (withoutAltro !== t) days.add(addDays(yesterday, -1));
+  t = withoutAltro;
+  if (/\bieri\b/.test(t)) days.add(yesterday);
+  if (/\b(oggi|stamattina|stamani|stasera|stamane)\b/.test(t)) days.add(p);
+  const last = /\b(scors[oa]|passat[oa])\b/.test(t);
+  for (const [re, wd] of WEEKDAY_RE) {
+    if (!re.test(t)) continue;
+    let back = (weekdayOf(p) - wd + 7) % 7;
+    if (back === 0 && last) back = 7;
+    days.add(addDays(p, -back));
+  }
+  return days.size === 1 ? [...days][0] : null;
+}
+
+/** Oggi, ieri e l'altro ieri già calcolati (col giorno della settimana) per i prompt: il modello non deve rifare i conti. */
+export function relativeDaysHint(now: Date = new Date()): string {
+  const p = perceivedTodayKey(now);
+  const yesterday = localHourDecimal(now) < 5 ? p : addDays(p, -1);
+  const f = (k: string) => `${formatDayLong(k)} (${k})`;
+  return `Oggi è ${f(p)}; «ieri» = ${f(yesterday)}; «l'altro ieri» = ${f(addDays(yesterday, -1))}. Usa queste date, non ricalcolarle.${nightDaysHint(now)}`;
+}

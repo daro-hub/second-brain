@@ -29,7 +29,7 @@ import { searchIssues } from "./linear";
 import { searchMessages, slackConfigured } from "./slack";
 import { reportError } from "./report";
 import { searchSemantic } from "./search";
-import { addDays, dateKey, dayRangeUtc, fixNightYesterday, formatDayLong, localHHMM, nightDaysHint, perceivedTodayKey, todayKey, weekdayOf } from "./time";
+import { addDays, dateKey, dayRangeUtc, fixNightYesterday, formatDayLong, localHHMM, perceivedTodayKey, relativeDaysHint, spokenPastDay, todayKey, weekdayOf } from "./time";
 import { SOURCE_LABELS, type Source, type SourceId, type Trace } from "./trace";
 import { getRunningStats } from "./dashboard";
 import { getAllActivities } from "./strava";
@@ -101,6 +101,7 @@ Regole di conversazione:
 - Hai la conversazione recente qui sotto: usala SOLO per capire a cosa si riferisce ("quello", "ti ho appena detto", risposte brevi). NON è una fonte di dati sulla vita di ${OWNER}: non dedurne il suo piano, la scheda, l'agenda, la spesa, orari o numeri. Se ti chiede un dato suo che non è nel contesto sotto, dì chiaramente che non ce l'hai e proponi cosa puoi fare (agenda, spesa, scheda e allenamenti, salute, studio, progetti, costi, email): non rispondere a memoria né "per coerenza" con ciò che ha detto prima. Se ${OWNER} dice che gli hai scritto o detto qualcosa e non lo trovi né nella conversazione né nel contesto, dì che non lo ritrovi: NON inventare mai dettagli e non attribuire a una cosa informazioni che riguardano un'altra.
 - Puoi registrare allenamenti e leggere i dati: non dire mai di non avere "accesso operativo al database". Se ${OWNER} vuole registrare o correggere una serie e manca qualcosa, chiedi esattamente cosa manca (esercizio, peso, ripetizioni).
 - Se non sai qualcosa, dillo chiaramente invece di inventare — meglio "non lo so" che un'informazione falsa su di lui.
+- Da questa risposta NON leggi né modifichi i dati (ore, allenamenti, calendario, promemoria…): non dire mai di aver fatto, salvato o corretto qualcosa, né che lo farai. Se ti chiede di correggere o verificare, dì che non è passato e chiedigli di ripeterlo come richiesta («sposta le 2 ore su venerdì 13»).
 - Puoi avere un tono leggero e simpatico — non essere né robotica né eccessivamente formale/burocratica.
 - Il contesto sotto è il risultato di una ricerca per similarità e può includere voci non pertinenti alla domanda — valutale tu una per una: se qualcosa risponde davvero alla domanda usalo per rispondere, anche se è solo una delle voci; se nulla nel contesto risponde davvero, dillo chiaramente invece di usare un dato non correlato o inventare.
 
@@ -109,7 +110,7 @@ ${STYLE_GUIDE}${OWNER_GENDER_NOTE}
 Se ${OWNER} ti chiede chi sei, cosa sai fare o quali sono le tue funzionalità, NON rispondere con capacità generiche da assistente AI (scrivere/rivedere testi, tradurre, fare ricerche, spiegare argomenti) — quello non è il tuo ruolo qui. Rispondi invece in modo naturale e discorsivo (o con una breve lista, se più chiara) descrivendo le tue capacità reali e concrete su questo bot:
 ${capabilitiesBullets()}
 
-Adesso è ${formatDayLong(perceivedTodayKey())}, ore ${localHHMM(new Date())} (Europe/Rome).
+Sono le ${localHHMM(new Date())} (Europe/Rome). ${relativeDaysHint()}
 
 Contesto dalla knowledge base:
 ${describeTopic(topic) ? `${describeTopic(topic)}\n\n` : ""}${contextText}${history.length ? `\n\nConversazione recente:\n${formatHistory(history)}` : ""}`,
@@ -181,7 +182,7 @@ I dati sotto arrivano da una ricerca che può restituire risultati non pertinent
 
 ${STYLE_GUIDE}${extraGuidance ? `\n\n${extraGuidance}` : ""}
 
-Adesso è ${formatDayLong(perceivedTodayKey())}, ore ${localHHMM(new Date())} (Europe/Rome): "oggi", "domani" e simili si riferiscono a questa data.${nightDaysHint()}
+Adesso è ${formatDayLong(perceivedTodayKey())}, ore ${localHHMM(new Date())} (Europe/Rome): "oggi", "domani" e simili si riferiscono a questa data. ${relativeDaysHint()}
 
 ${context}`,
       },
@@ -704,7 +705,11 @@ async function route(
         const mode = intent.mode ?? "add";
         if (intent.minutes === null || (mode !== "set" && !intent.minutes)) return "⏱ Quante ore (o minuti) hai lavorato? Per esempio «oggi 3 ore sul totem».";
         // Il modello ragiona con «oggi» = perceivedTodayKey (prima delle 5 è ancora ieri): senza data esplicita, stessa regola.
-        const date = fixNightYesterday(text, intent.date);
+        // «ieri», «l'altro ieri», «venerdì» li risolve il codice: il modello sbagliava i conti (15/11/2026, domenica:
+        // «l'altro ieri» → giovedì 12 invece di venerdì 13, e il totale del 12 era stato sovrascritto)
+        const spoken = spokenPastDay(text);
+        if (spoken && intent.date && spoken !== intent.date) reportError("respond/work_date", new Error(`giorno del modello ${intent.date}, dal testo ${spoken}: «${text.slice(0, 80)}»`), { expected: true });
+        const date = spoken ?? fixNightYesterday(text, intent.date);
         if (date && date > todayKey()) return `⏱ ${date} è nel futuro: a che giorno vanno le ore?`;
         const day = date ?? perceivedTodayKey();
         const label = workDayLabel(day);
@@ -1155,6 +1160,12 @@ Per chiuderli: /promemoria.` : formatOpenReminders(items);
   }
 
   if (!intent.save) {
+    // anche la chat deve leggere e correggere i dati veri: il 15/11/2026 «le correggo sul 13» era una promessa vuota e
+    // «hai corretto?» rispondeva «non posso verificare». L'agente restituisce null se nessuno strumento c'entra.
+    if (!isPeopleQuestion(text)) {
+      const agent = await tryToolAgent(text, trace, history);
+      if (agent) return agent;
+    }
     return respondConversationally(text, trace, history, topic);
   }
 
