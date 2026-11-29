@@ -41,3 +41,19 @@ describe("articoli", () => {
     expect(parseBareItems("l'olio")).toEqual(["olio"]);
   });
 });
+
+describe("più prodotti senza virgole (29/11/2026: «Carote insalata frutta» era finita come voce unica)", () => {
+  it("parole che sono ciascuna un prodotto → voci separate", () => {
+    expect(parseBareItems("Carote insalata frutta")).toEqual(["carote", "insalata", "frutta"]);
+    expect(parseBareItems("pane latte")).toEqual(["pane", "latte"]);
+    expect(parseBareItems("pane latte e uova")).toEqual(["pane", "latte", "uova"]);
+  });
+  it("i prodotti composti e quelli con un aggettivo restano interi", () => {
+    expect(parseBareItems("carta igienica")).toEqual(["carta igienica"]);
+    expect(parseBareItems("fette biscottate")).toEqual(["fette biscottate"]);
+    expect(parseBareItems("frutta secca")).toEqual(["frutta secca"]);
+    expect(parseBareItems("patatine surgelate")).toEqual(["patatine surgelate"]);
+    expect(parseBareItems("merluzzo surgelato", ["merluzzo surgelato"])).toEqual(["merluzzo surgelato"]);
+    expect(parseBareItems("carne in scatola", ["carne in scatola"])).toEqual(["carne in scatola"]);
+  });
+});

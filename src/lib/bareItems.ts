@@ -36,6 +36,12 @@ const stem = (s: string) => {
 
 export const DEFAULT_LEXICON = GROCERIES;
 
+/** Prodotti di più parole: restano una voce sola. Le loro parole da sole non sono un prodotto ("carta", "igienica"). */
+const COMPOUNDS = ["carta igienica", "fette biscottate", "frutta secca", "coca cola", "fiocchi d'avena", "cotton fioc", "filo interdentale", "sacchetti spazzatura", "pastiglie lavastoviglie"];
+const PART_ONLY = new Set("carta igienica fette biscottate secca coca cola fiocchi d'avena cotton fioc filo interdentale".split(" "));
+/** Aggettivi che seguono il prodotto ("patatine surgelate"): con loro la voce non si divide. */
+const MODIFIERS = new Set(["surgelat"]);
+
 /**
  * Ritorna le voci da aggiungere, oppure null se il messaggio non è una semplice lista di prodotti noti.
  * Le voci composte ("carta igienica", "fette biscottate") si confrontano anche intere.
@@ -47,14 +53,19 @@ export function parseBareItems(text: string, known: string[] = []): string[] | n
   if (parts.length === 0 || parts.length > 5) return null;
 
   const knownStems = new Set([...GROCERIES, ...known].flatMap((k) => [stem(k), ...norm(k).split(/\s+/).map(stem)]));
-  const wholeStems = new Set([...GROCERIES, ...known].map(stem));
+  const wholeStems = new Set([...GROCERIES, ...COMPOUNDS, ...known].map(stem));
+  const standalone = new Set([...GROCERIES.filter((g) => !PART_ONLY.has(g)), ...known.filter((k) => !/\s/.test(k.trim()))].map(stem));
   const items: string[] = [];
   for (const p of parts) {
     const words = p.split(/\s+/);
     if (words.length > 3) return null;
-    const ok = wholeStems.has(stem(p)) || words.every((w) => knownStems.has(stem(w)) || /^(d'|di|da|al|allo|alla|in|con|per)$/.test(norm(w)));
+    const whole = wholeStems.has(stem(p));
+    const ok = whole || words.every((w) => knownStems.has(stem(w)) || /^(d'|di|da|al|allo|alla|in|con|per)$/.test(norm(w)));
     if (!ok) return null;
-    items.push(norm(p).replace(ARTICLES, "").trim());
+    // «Carote insalata frutta» senza virgole sono tre prodotti, non uno (29/11/2026): si divide se ogni parola è un prodotto a sé
+    const separate = words.length > 1 && !whole && words.every((w) => standalone.has(stem(w))) && !words.slice(1).some((w) => MODIFIERS.has(stem(w)));
+    if (separate) items.push(...words.map((w) => norm(w)));
+    else items.push(norm(p).replace(ARTICLES, "").trim());
   }
   return items;
 }
