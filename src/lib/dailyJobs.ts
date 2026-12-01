@@ -2,9 +2,6 @@ import { addTurns } from "./chatHistory";
 import { buildEveningDigest } from "./digest";
 import { supabase } from "./supabase";
 import { getMood, moodKeyboard, moodPrompt, nextAspectIndex } from "./mood";
-import { createPill, formatPill, nextArea } from "./pills";
-import { sendDailyQuiz } from "./quiz";
-import { gymPlanOfToday } from "./respond";
 import { isEnabled } from "./modules";
 import { reportError } from "./report";
 import { claimJob, jobsInWindow, releaseJob, type JobName } from "./scheduler";
@@ -19,22 +16,6 @@ export async function sendMoodCheckin(day: string): Promise<boolean> {
   const idx = cur ? nextAspectIndex(cur.scores) : 0;
   if (idx === -1) return false;
   await sendTelegramMessage(`📓 <b>Diario della sera</b>\nSette domande veloci, un tap ciascuna.\n\n${moodPrompt(idx)}`, { html: true, markup: moodKeyboard(day, idx), notice: { title: "📓 Diario della sera", body: idx === 0 ? "Sette domande veloci: tocca per rispondere." : "Mancano ancora alcune domande del diario.", url: "/?p=umore", tag: `mood:${day}` } });
-  return true;
-}
-
-/** Alle 14: la scheda di allenamento di oggi con gli ultimi pesi (niente messaggio nei giorni di riposo). */
-export async function sendGymPlan(): Promise<boolean> {
-  const plan = await gymPlanOfToday();
-  if (!plan) return false;
-  await sendTelegramMessage(plan, { html: true, notice: { title: "🏋️ Allenamento di oggi", url: "/?p=allenamento", tag: `gym:${dateKey(new Date())}` } });
-  return true;
-}
-
-/** Pillola del giorno: l'area che non vedi da più tempo. */
-export async function sendDailyPill(): Promise<boolean> {
-  const pill = await createPill(await nextArea());
-  if (!pill) return false;
-  await sendTelegramMessage(formatPill(pill), { html: true, notice: { title: "💡 Pillola del giorno", url: "/?p=studio", tag: `pill:${dateKey(new Date())}` } });
   return true;
 }
 
@@ -76,7 +57,6 @@ export async function runDueJobs(now: Date, dry = false): Promise<JobResult[]> {
   for (const job of jobsInWindow(now)) {
     // il riepilogo ore e il brief «domani» appartengono al lavoro: spenti, nemmeno si prenotano
     if ((job === "work_summary" || job === "work_tomorrow") && !isEnabled("work")) continue;
-    if (job === "daily_quiz" && !isEnabled("quiz")) continue;
     if (dry) {
       out.push({ job, status: "due" });
       continue;
@@ -84,15 +64,13 @@ export async function runDueJobs(now: Date, dry = false): Promise<JobResult[]> {
     if (!(await claimJob(job, now))) continue;
     try {
       const sent =
-        job === "gym_plan" ? await sendGymPlan() : job === "mood_checkin" ? await sendMoodCheckin(dateKey(now)) : job === "work_summary"
-          ? await sendWorkSummary(addDays(dateKey(now), -1))
-          : job === "daily_quiz"
-            ? await sendDailyQuiz()
-          : job === "evening_digest"
-            ? await sendEveningDigest()
-            : job === "work_tomorrow"
-              ? await prepareWorkTomorrow(dateKey(now))
-              : await sendDailyPill();
+        job === "mood_checkin"
+          ? await sendMoodCheckin(dateKey(now))
+          : job === "work_summary"
+            ? await sendWorkSummary(addDays(dateKey(now), -1))
+            : job === "evening_digest"
+              ? await sendEveningDigest()
+              : await prepareWorkTomorrow(dateKey(now));
       if (!sent) await releaseJob(job, now).catch(() => undefined);
       out.push({ job, status: sent ? "sent" : "skipped" });
     } catch (err) {

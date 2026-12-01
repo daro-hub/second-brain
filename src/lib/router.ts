@@ -11,7 +11,8 @@ export type QuickRoute = "shopping_query" | "gym_keyword" | "group_announcement"
 export function earlyRoute(text: string): QuickRoute | null {
   const t = text.trim().toLowerCase();
   if (t === "spesa") return "shopping_query";
-  if (t === "gym") return "gym_keyword";
+  // «palestra» appena arrivato: cosa allenare oggi e i pesi dell'ultima volta (come «gym»)
+  if (/^(gym|palestra|\/palestra|sono in palestra)[.!]*$/.test(t)) return "gym_keyword";
   return null;
 }
 

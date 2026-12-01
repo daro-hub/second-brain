@@ -12,6 +12,8 @@ describe("scorciatoie del router: prendono le frasi giuste e NON ne rubano altre
   it("l'ordine: 'spesa' e 'gym' sono prima di tutto, i gruppi e la scheda dopo", () => {
     expect(earlyRoute("Spesa")).toBe("shopping_query");
     expect(earlyRoute("gym")).toBe("gym_keyword");
+    for (const t of ["palestra", "Palestra", "/palestra", "sono in palestra!"]) expect(earlyRoute(t)).toBe("gym_keyword");
+    expect(earlyRoute("domani vado in palestra")).toBeNull();
     expect(earlyRoute("Schiena e petto")).toBeNull();
     expect(lateRoute("Schiena e petto")).toBe("group_announcement");
   });

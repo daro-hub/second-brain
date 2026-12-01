@@ -119,6 +119,16 @@ describe("replay della chat del 05/10/2026", () => {
     expect(cycle).toContain("weighted pull-up");
   });
 
+  it("'palestra' (appena arrivato) dà la routine di oggi con i pesi dell'ultima volta", async () => {
+    for (const t of ["palestra", "Palestra", "/palestra", "Sono in palestra!"]) {
+      seed();
+      const r = await say(t);
+      expect(r).toContain("Allenamento di oggi: petto e schiena");
+      expect(r).toContain("chest press — <b>30kg x6</b>"); // l'ultima serie registrata
+      expect(r).toContain("high row — <b>52.5kg x5</b>");
+    }
+  });
+
   it("'Dammi i pesi' e 'Dammi la scheda' danno la scheda (prima: 'Per quali esercizi?' e 'Nessun allenamento registrato')", async () => {
     await say("Ah no scusa devo fare schiena e petto");
     for (const t of ["Dammi i pesi", "Dammi la scheda"]) {

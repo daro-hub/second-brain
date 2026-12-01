@@ -48,10 +48,13 @@ describe("diario dell'umore", () => {
 });
 
 describe("scheduler", () => {
-  it("pillola dalle 9 alle 22, diario dalle 22 (ora italiana)", () => {
+  it("niente più pillola, scheda palestra né quiz automatici; diario dalle 22 (ora italiana)", () => {
+    for (let h = 0; h < 24; h++) {
+      const jobs: string[] = jobsInWindow(new Date(Date.UTC(2026, 9, 6, h, 30)));
+      for (const gone of ["daily_pill", "gym_plan", "daily_quiz"]) expect(jobs).not.toContain(gone);
+    }
     expect(jobsInWindow(new Date("2026-10-06T06:00:00Z"))).toEqual([]); // 08:00
-    expect(jobsInWindow(new Date("2026-10-06T12:30:00Z"))).toEqual(["daily_pill", "gym_plan", "daily_quiz"]); // 14:30
-    expect(jobsInWindow(new Date("2026-10-06T07:30:00Z"))).toEqual(["daily_pill"]); // 09:30
+    expect(jobsInWindow(new Date("2026-10-06T12:30:00Z"))).toEqual([]); // 14:30
     expect(jobsInWindow(new Date("2026-10-06T20:05:00Z"))).toEqual(["mood_checkin", "evening_digest", "work_tomorrow"]); // 22:05
     expect(jobsInWindow(new Date("2026-10-06T22:30:00Z"))).toEqual(["work_summary"]); // 00:30 (riassunto del giorno finito)
     expect(jobsInWindow(new Date("2026-10-07T00:30:00Z"))).toEqual([]); // 02:30
