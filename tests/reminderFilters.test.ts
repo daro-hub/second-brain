@@ -28,10 +28,13 @@ describe("promemoria eventi: quali tacciono", () => {
     expect(isMutedEvent(ev("💼 Lavoro", "2026-12-02T11:00:00+01:00"))).toBe(true);
   });
 
+  it("tace sulla pausa pranzo", () => {
+    expect(isMutedEvent(ev("🍝 Pausa pranzo", "2026-12-02T12:00:00+01:00"))).toBe(true);
+  });
+
   it("avvisa per tutto il resto", () => {
     expect(isMutedEvent(ev("💼 Lavoro", "2026-12-02T15:00:00+01:00"))).toBe(false);
     expect(isMutedEvent(ev("amuseapp: SAL dev", "2026-12-07T14:30:00+01:00", { calendar: "Lavoro" }))).toBe(false);
-    expect(isMutedEvent(ev("🍝 Pausa pranzo", "2026-12-02T12:00:00+01:00"))).toBe(false);
     expect(isMutedEvent(ev("Dentista", "2026-12-02T11:00:00+01:00"))).toBe(false);
   });
 });

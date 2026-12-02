@@ -37,9 +37,14 @@ export function isDailyWorkBlock(e: MutableEvent): boolean {
   return /^💼\s*Lavoro\s*$/u.test(e.summary.trim()) && Math.floor(localHourDecimal(e.start)) === DAILY_WORK_HOUR;
 }
 
-/** True se l'evento non deve dare avviso: attività di studio o blocco di lavoro delle 11. */
+/** Pausa pranzo ("🍝 Pausa pranzo" o simili). */
+export function isLunchBreak(e: MutableEvent): boolean {
+  return /pausa\s+pranzo/i.test(e.summary);
+}
+
+/** True se l'evento non deve dare avviso: attività di studio, blocco di lavoro delle 11, pausa pranzo. */
 export function isMutedEvent(e: MutableEvent): boolean {
-  return isStudyEvent(e) || isDailyWorkBlock(e);
+  return isStudyEvent(e) || isDailyWorkBlock(e) || isLunchBreak(e);
 }
 
 /**
