@@ -6,8 +6,8 @@ import { localHHMM, localHourDecimal } from "./time";
 
 /** Quanti minuti prima dell'inizio arriva l'avviso. */
 export const LEAD_MINUTES = 30;
-/** Le lezioni/lo studio universitario della mattina non danno avviso (sono sempre alle stesse ore). */
-const MORNING_END_HOUR = 13;
+/** Il blocco fisso "💼 Lavoro" delle 11 non dà avviso (è ogni giorno alla stessa ora). */
+const DAILY_WORK_HOUR = 11;
 
 export interface Reminder {
   key: string;
@@ -17,9 +17,29 @@ export interface Reminder {
   text: string;
 }
 
-/** True se l'evento va escluso: orario di studio sincronizzato (📚/🎓) che inizia di mattina. */
-export function isMorningUniversityEvent(e: Pick<CalendarEventDetailed, "summary" | "start" | "allDay">): boolean {
-  return isStudySyncEvent(e.summary) && !e.allDay && localHourDecimal(e.start) < MORNING_END_HOUR;
+type MutableEvent = Pick<CalendarEventDetailed, "summary" | "start" | "allDay" | "calendar" | "description">;
+
+/**
+ * Attività di studio: orario sincronizzato (📚/🎓), blocchi del calendario "Studio esami" ("✏️ Studio: ...")
+ * e blocchi giornalieri del piano di studio (descrizione con "Materiale: year-N/...").
+ */
+export function isStudyEvent(e: MutableEvent): boolean {
+  return (
+    isStudySyncEvent(e.summary) ||
+    /studio/i.test(e.calendar ?? "") ||
+    /^✏️\s*Studio/u.test(e.summary) ||
+    /Materiale:\s*year-\d/i.test(e.description ?? "")
+  );
+}
+
+/** Blocco fisso "💼 Lavoro" che inizia alle 11 (gli altri eventi di lavoro, es. riunioni, restano). */
+export function isDailyWorkBlock(e: MutableEvent): boolean {
+  return /^💼\s*Lavoro\s*$/u.test(e.summary.trim()) && Math.floor(localHourDecimal(e.start)) === DAILY_WORK_HOUR;
+}
+
+/** True se l'evento non deve dare avviso: attività di studio o blocco di lavoro delle 11. */
+export function isMutedEvent(e: MutableEvent): boolean {
+  return isStudyEvent(e) || isDailyWorkBlock(e);
 }
 
 /**
@@ -35,7 +55,7 @@ export async function collectReminders(now: Date = new Date()): Promise<Reminder
 
   const candidates = events.filter((e) => {
     if (e.allDay) return false;
-    if (isMorningUniversityEvent(e)) return false;
+    if (isMutedEvent(e)) return false;
     const start = new Date(e.start).getTime();
     return start > now.getTime() && start <= to.getTime();
   });
