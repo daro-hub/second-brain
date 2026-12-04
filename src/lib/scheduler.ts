@@ -6,9 +6,9 @@ export const JOBS = [
   { name: "work_summary", fromHour: 0, toHour: 2 },
   // pillola del giorno, scheda palestra delle 14 e quiz giornaliero tolti il 01/12/2026: si chiedono a richiesta
   // («palestra», /pillole, /quiz), nessun messaggio automatico
-  { name: "mood_checkin", fromHour: 22, toHour: 24 },
-  // ultimo della serata: buonanotte con il programma di domani (era un cron Vercel alle 19 UTC = 21:00, orario e affidabilità non garantiti)
-  { name: "evening_digest", fromHour: 22, toHour: 24 },
+  // diario dell'umore e programma di domani tolti il 04/12/2026: a richiesta (/umore), nessun messaggio automatico.
+  // se domani è riposo lo si registra in silenzio, altrimenti il ciclo di allenamento resta fermo
+  { name: "rest_day", fromHour: 22, toHour: 24 },
   // brief «cosa fare domani» (Linear + Slack + calendario) per la scheda Lavoro: nessun messaggio, aggiorna solo l'archivio
   { name: "work_tomorrow", fromHour: 20, toHour: 24 },
 ] as const;

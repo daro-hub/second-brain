@@ -1,5 +1,5 @@
 import { addTurns } from "./chatHistory";
-import { buildEveningDigest } from "./digest";
+import { recordTomorrowRest } from "./digest";
 import { supabase } from "./supabase";
 import { getMood, moodKeyboard, moodPrompt, nextAspectIndex } from "./mood";
 import { isEnabled } from "./modules";
@@ -19,9 +19,9 @@ export async function sendMoodCheckin(day: string): Promise<boolean> {
   return true;
 }
 
-/** Buonanotte con il programma di domani (studio, calendario, allenamento). */
-export async function sendEveningDigest(): Promise<boolean> {
-  await sendTelegramMessage(await buildEveningDigest(), { html: true, notice: { title: "🌙 Buonanotte · il programma di domani", url: "/?p=oggi", tag: `digest:${dateKey(new Date())}` } });
+/** Registra il riposo di domani, se il ciclo lo prevede. Non manda messaggi. */
+export async function recordRestDay(): Promise<boolean> {
+  await recordTomorrowRest();
   return true;
 }
 
@@ -64,13 +64,11 @@ export async function runDueJobs(now: Date, dry = false): Promise<JobResult[]> {
     if (!(await claimJob(job, now))) continue;
     try {
       const sent =
-        job === "mood_checkin"
-          ? await sendMoodCheckin(dateKey(now))
-          : job === "work_summary"
-            ? await sendWorkSummary(addDays(dateKey(now), -1))
-            : job === "evening_digest"
-              ? await sendEveningDigest()
-              : await prepareWorkTomorrow(dateKey(now));
+        job === "work_summary"
+          ? await sendWorkSummary(addDays(dateKey(now), -1))
+          : job === "rest_day"
+            ? await recordRestDay()
+            : await prepareWorkTomorrow(dateKey(now));
       if (!sent) await releaseJob(job, now).catch(() => undefined);
       out.push({ job, status: sent ? "sent" : "skipped" });
     } catch (err) {

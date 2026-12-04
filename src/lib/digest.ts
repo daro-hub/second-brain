@@ -5,6 +5,12 @@ import { addDays, dayRangeUtc, formatDayLong, localHHMM, startOfDayUtc, todayKey
 import { formatReminderLine, listOpenReminders } from "./todoReminders";
 import { getNextRoutineToTrain, getScheduleForDay, markRestDay } from "./workouts";
 
+/** Se la prossima routine è il riposo, lo segna per domani. */
+export async function recordTomorrowRest(): Promise<void> {
+  if ((await getNextRoutineToTrain()) !== "riposo") return;
+  await markRestDay(new Date(startOfDayUtc(addDays(todayKey(), 1)).getTime() + 12 * 3600_000));
+}
+
 export async function buildEveningDigest(): Promise<string> {
   // Il server gira in UTC: "domani", i confini del giorno e gli orari vanno calcolati in ora italiana,
   // altrimenti gli eventi comparivano con 2 ore di anticipo (08:30 -> 06:30) e il giorno poteva sfasarsi.

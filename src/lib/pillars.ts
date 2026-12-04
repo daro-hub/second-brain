@@ -203,7 +203,7 @@ async function umore(): Promise<Pillar> {
   const avg = idx.length ? Math.round(mean(idx) as number) : null;
   const last = hist.filter((d) => moodIndex(d.scores) !== null).at(-1);
   return pillar("umore", [
-    { key: "avg", label: "Umore medio", value: avg === null ? "—" : `${avg}/100`, detail: avg === null ? "il diario serale parte alle 22" : `media su ${idx.length} sere negli ultimi ${GOALS.moodWindowDays} giorni`, score: avg, weight: 0.8 },
+    { key: "avg", label: "Umore medio", value: avg === null ? "—" : `${avg}/100`, detail: avg === null ? "compila il diario con /umore" : `media su ${idx.length} sere negli ultimi ${GOALS.moodWindowDays} giorni`, score: avg, weight: 0.8 },
     { key: "streak", label: "Costanza", value: `${hist.filter((d) => d.completed).length}/${GOALS.moodWindowDays}`, detail: "check-in completati", score: scoreTarget(hist.filter((d) => d.completed).length, GOALS.moodWindowDays * 0.7), weight: 0.2 },
     { key: "last", label: "Ultima sera", value: last ? `${moodIndex(last.scores)}/100` : "—", detail: last ? last.day : "nessun check-in", score: null, weight: 0 },
   ]);

@@ -112,7 +112,7 @@ const PROVIDERS: Record<SiteTopic, (date: string | null) => Promise<string>> = {
   umore: async () => {
     const { hist, factors } = await getMoodFactors(90);
     const rows = hist.slice(-14);
-    if (!rows.length) return "Diario serale: nessun check-in ancora registrato (arriva alle 22 su Telegram, oppure /umore).";
+    if (!rows.length) return "Diario serale: nessun check-in ancora registrato (si compila con /umore).";
     const lines = rows.map((d) => `- ${d.day}: indice ${moodIndex(d.scores) ?? "n/d"}/100 (${MOOD_ASPECTS.filter((a) => typeof d.scores[a.key] === "number").map((a) => `${a.label} ${d.scores[a.key]}/5`).join(", ")})${d.note ? ` — nota: ${d.note}` : ""}`);
     return `Diario serale, ultimi ${rows.length} check-in (1 = male, 5 = benissimo; per lo stress 5 = molto stressato):\n${lines.join("\n")}\n\nCorrelazioni:\n${factors.map(describeFactor).join("\n")}`;
   },

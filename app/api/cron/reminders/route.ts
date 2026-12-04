@@ -49,8 +49,8 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       reportError("cron/todo-reminders", err);
     }
-    // check-in dell'umore alle 22 e pillola del giorno: stesso cron ogni 5 minuti (Vercel Hobby non ha altri slot)
-    // la pillola chiede un giro al modello (lento) e pg_net non aspetta oltre pochi secondi: in coda, dopo la risposta
+    // job giornalieri (riepilogo ore, riposo, brief di domani): stesso cron ogni 5 minuti (Vercel Hobby non ha altri slot)
+    // i job chiedono un giro al modello (lento) e pg_net non aspetta oltre pochi secondi: in coda, dopo la risposta
     let jobs: Awaited<ReturnType<typeof runDueJobs>> = [];
     if (dry) jobs = await runDueJobs(now, true);
     else {

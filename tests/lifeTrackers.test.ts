@@ -48,25 +48,25 @@ describe("diario dell'umore", () => {
 });
 
 describe("scheduler", () => {
-  it("niente più pillola, scheda palestra né quiz automatici; diario dalle 22 (ora italiana)", () => {
+  it("niente più pillola, scheda palestra né quiz automatici; né diario o programma di domani", () => {
     for (let h = 0; h < 24; h++) {
       const jobs: string[] = jobsInWindow(new Date(Date.UTC(2026, 9, 6, h, 30)));
-      for (const gone of ["daily_pill", "gym_plan", "daily_quiz"]) expect(jobs).not.toContain(gone);
+      for (const gone of ["daily_pill", "gym_plan", "daily_quiz", "mood_checkin", "evening_digest"]) expect(jobs).not.toContain(gone);
     }
     expect(jobsInWindow(new Date("2026-10-06T06:00:00Z"))).toEqual([]); // 08:00
     expect(jobsInWindow(new Date("2026-10-06T12:30:00Z"))).toEqual([]); // 14:30
-    expect(jobsInWindow(new Date("2026-10-06T20:05:00Z"))).toEqual(["mood_checkin", "evening_digest", "work_tomorrow"]); // 22:05
+    expect(jobsInWindow(new Date("2026-10-06T20:05:00Z"))).toEqual(["rest_day", "work_tomorrow"]); // 22:05
     expect(jobsInWindow(new Date("2026-10-06T22:30:00Z"))).toEqual(["work_summary"]); // 00:30 (riassunto del giorno finito)
     expect(jobsInWindow(new Date("2026-10-07T00:30:00Z"))).toEqual([]); // 02:30
   });
 
   it("un job si prenota una volta al giorno e si può rilasciare per riprovare", async () => {
     const now = new Date("2026-10-06T20:05:00Z");
-    expect(await claimJob("mood_checkin", now)).toBe(true);
-    expect(await claimJob("mood_checkin", now)).toBe(false);
-    await releaseJob("mood_checkin", now);
-    expect(await claimJob("mood_checkin", now)).toBe(true);
-    expect(await claimJob("mood_checkin", new Date("2026-10-07T20:05:00Z"))).toBe(true);
+    expect(await claimJob("rest_day", now)).toBe(true);
+    expect(await claimJob("rest_day", now)).toBe(false);
+    await releaseJob("rest_day", now);
+    expect(await claimJob("rest_day", now)).toBe(true);
+    expect(await claimJob("rest_day", new Date("2026-10-07T20:05:00Z"))).toBe(true);
   });
 });
 
