@@ -14,10 +14,11 @@ import { searchByFilter, searchSemantic } from "../lib/search";
 import { getRecentActivities } from "../lib/strava";
 import { getExerciseHistory, getLastSession, getPR, getRoutinePreview, logWorkout } from "../lib/workouts";
 import { callHealthTool, healthToolDefs } from "./healthTools";
+import { callRegistryTool, INSTRUCTIONS, registryToolDefs } from "./registryTools";
 
 const server = new Server(
   { name: "second-brain", version: "0.1.0" },
-  { capabilities: { tools: {} } },
+  { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -179,6 +180,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       },
     },
     ...healthToolDefs,
+    ...registryToolDefs.filter((t) => t.name !== "kb_search_filter"),
   ],
 }));
 
@@ -273,6 +275,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   if (health !== undefined) {
     return { content: [{ type: "text", text: JSON.stringify(health, null, 2) }] };
   }
+
+  const fromRegistry = await callRegistryTool(name, args);
+  if (fromRegistry) return fromRegistry;
 
   throw new Error(`Unknown tool: ${name}`);
 });
