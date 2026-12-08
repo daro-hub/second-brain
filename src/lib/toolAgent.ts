@@ -22,7 +22,7 @@ function integrations(): string {
   return [
     isEnabled("calendar") && "calendario",
     isEnabled("email") && "mail",
-    "promemoria, spesa, palestra, Strava, Apple Health, umore",
+    "promemoria, spesa, palestra, Strava, Apple Health, umore, idee di startup",
     isEnabled("work") && "lavoro",
     isEnabled("uni") && "università",
     "knowledge base",
@@ -56,6 +56,7 @@ export async function runToolAgent(text: string, history: Turn[] = [], onTool?: 
 - Per ore e compensi di un mese o di un intervallo usa work_hours con from/to su tutto il periodo e somma dai suoi byDay/entries, senza stimare.
 - Le mail si preparano solo come bozza; commenti/issue su Linear e GitHub solo col testo che ha chiesto.
 - Se ${OWNER_LABEL} protesta, corregge o chiede se hai fatto una cosa («hai corretto?», «era venerdì, non giovedì»): leggi i dati con gli strumenti, rispondi con ciò che c'è davvero e, se una registrazione è sbagliata, correggila (anche spostando le ore da un giorno all'altro e rimettendo il totale di prima nel giorno sbagliato, se la conversazione lo riporta).
+- Idee di startup (ideas_list, idea_get, idea_add, idea_update): salvale con idea_add, per aggiungere qualcosa a un'idea esistente usa idea_update con "note" (mai sostituire la description), per ragionarci sopra leggi prima idea_get. Chiudere un'idea richiede il motivo (competitor, legale, mercato_piccolo, non_fattibile, testata_fallita, poco_interesse, altro): se non è chiaro, chiedilo.
 - Se nessuno strumento c'entra con la richiesta, non chiamarne: rispondi con una sola frase che lo dice.
 - Risposte brevi, in italiano, in HTML Telegram semplice (<b>, <i>), niente markdown.
 

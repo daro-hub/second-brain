@@ -19,6 +19,7 @@ import { searchMessages, slackConfigured } from "../slack";
 import { getStepsStats } from "../steps";
 import { getAllActivities } from "../strava";
 import { addTodoReminder, completeReminder, createReminderEvent, deleteReminder, formatDue, listOpenReminders, resolveDue, updateReminder } from "../todoReminders";
+import { addIdea, CLOSED_REASONS, formatIdeaLine, IDEA_STATUSES, listIdeas, resolveIdea, updateIdea } from "../ideas";
 import { addDays, dayRangeUtc, perceivedTodayKey, todayKey } from "../time";
 import { deleteExam, getCourses, getPlannedExams, saveExam, setCourseResult } from "../uniExams";
 import { addPayment, addWork, deletePayment, deleteWork, extraKind, getHourlyRate, getPayments, dailyWork, getWork, outstanding, setHourlyRate, splitAmount, updateWork } from "../work";
@@ -48,6 +49,11 @@ const today = () => todayKey();
 
 const ALL_TOOLS: ToolDef[] = [
   // ───────── lettura ─────────
+  tool("ideas_list", false, "Idee di startup di Francesco (stati: da_analizzare, idea, in_validazione, in_corso, in_pausa, chiusa). Senza status le elenca tutte, con titolo, stato e motivo di chiusura.", z.object({ status: z.enum(IDEA_STATUSES).optional() }), async (a) => {
+    const ideas = await listIdeas(a.status);
+    return { count: ideas.length, ideas: ideas.map((i) => ({ title: i.title, line: formatIdeaLine(i), status: i.status, closed_reason: i.closed_reason, hasDetails: Boolean(i.description || i.notes) })) };
+  }),
+  tool("idea_get", false, "Dettaglio di un'idea di startup (descrizione, stato, motivo di chiusura, note datate). `idea` = titolo, anche parziale.", z.object({ idea: z.string() }), (a) => resolveIdea(a.idea)),
   tool("site_data", false, `Dati delle pagine del sito (le stesse cifre che vede l'utente). Argomenti: ${activeSiteTopics(SITE_TOPICS).join(", ")}. Massimo 4 per chiamata.`, z.object({ topics: z.array(z.enum(SITE_TOPICS)).min(1).max(4), date: date.optional().describe("giorno di riferimento, default oggi") }), (a) => gatherSiteData(a.topics, a.date ?? null)),
   tool("kb_search", false, "Ricerca semantica nella knowledge base personale (persone, fatti, preferenze, appunti).", z.object({ query: z.string(), limit: z.number().int().min(1).max(15).optional() }), async (a) => (await searchSemantic(a.query, a.limit ?? 5)).map((d) => ({ id: d.id, content: d.content, source: d.source, created_at: d.created_at }))),
   tool("kb_search_filter", false, "Ricerca nella knowledge base per fonte, intervallo di date o testo esatto.", z.object({ source: z.string().optional(), dateFrom: date.optional(), dateTo: date.optional(), textQuery: z.string().optional() }), async (a) => (await searchByFilter(a)).map((d) => ({ id: d.id, content: d.content, source: d.source, created_at: d.created_at }))),
@@ -191,6 +197,11 @@ const ALL_TOOLS: ToolDef[] = [
   tool("save_reflection", true, "Salva la riflessione del mese (sovrascrive quella del mese).", z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), body: z.string() }), async (a) => {
     await saveReflection(a.month, a.body);
     return { ok: true };
+  }),
+  tool("idea_add", true, "Salva una nuova idea di startup (stato iniziale da_analizzare). Il titolo è breve; i dettagli vanno in description.", z.object({ title: z.string(), description: z.string().optional(), status: z.enum(IDEA_STATUSES).optional() }), (a) => addIdea(a)),
+  tool("idea_update", true, `Modifica un'idea di startup trovata per titolo (anche parziale): descrizione, stato, nota da aggiungere in coda (con data). Per chiudere un'idea serve status "chiusa" + closed_reason (${CLOSED_REASONS.join(", ")}); closed_notes è il dettaglio del motivo. Prima di sostituire la description leggi l'idea con idea_get e riporta anche il testo vecchio: per aggiungere qualcosa usa "note".`, z.object({ idea: z.string(), title: z.string().optional(), description: z.string().optional(), status: z.enum(IDEA_STATUSES).optional(), closed_reason: z.enum(CLOSED_REASONS).optional(), closed_notes: z.string().optional(), note: z.string().optional() }), async (a) => {
+    const { idea, ...patch } = a;
+    return updateIdea(idea, patch, today());
   }),
   tool("profile_set", true, "Aggiorna un dato formale del profilo (chiave esistente di profile_get).", z.object({ key: z.string(), value: z.string() }), async (a) => {
     await setProfileFact(a.key, a.value);
